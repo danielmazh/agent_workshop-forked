@@ -1,42 +1,39 @@
 import os
-from openai import AzureOpenAI
+from ddgs import DDGS
 from dotenv import load_dotenv
 
 load_dotenv()
 
-client = AzureOpenAI(
-    api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-)
-
-# On Azure, `model` is the *deployment* name, not an OpenAI model id.
-WEB_SEARCH_MODEL = os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT", "gpt-4o")
+# How many web results to fetch and feed into the LLM as grounding context.
+WEB_SEARCH_MAX_RESULTS = int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"))
 
 
 def run_web_search(query: str) -> str:
     """
-    Calls OpenAI's built-in web_search_preview tool via the Responses API.
+    Live web search via DuckDuckGo (no API key required), which works on Azure.
 
-    NOTE: the hosted `web_search_preview` tool is an OpenAI-platform feature and
-    is NOT available on Azure OpenAI. On Azure this call fails, so we catch the
-    error and return an explanatory message instead of crashing the workshop.
-    (Live web grounding on Azure requires a separate "Grounding with Bing Search"
-    resource, which this workshop does not configure.)
+    The hosted OpenAI `web_search_preview` tool is not available on Azure OpenAI,
+    so we fetch results directly from DuckDuckGo instead. The contract is
+    unchanged: this returns a plain string of web-grounded information (title,
+    snippet, and source URL per result) that is then fed as context into our
+    regular LLM pipeline, which produces the final answer.
 
-    Returns the model's web-grounded answer as a plain string,
-    which is then fed as context into our regular LLM pipeline.
+    On failure we return an explanatory string instead of raising, so the
+    workshop never crashes mid-demo.
     """
     try:
-        response = client.responses.create(
-            model=WEB_SEARCH_MODEL,
-            tools=[{"type": "web_search_preview"}],
-            input=query,
-        )
-        return response.output_text
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=WEB_SEARCH_MAX_RESULTS))
     except Exception as exc:
-        return (
-            "[Web search unavailable] The hosted web_search_preview tool is not "
-            "supported on Azure OpenAI, so no live results were fetched. "
-            f"(query: {query!r}; error: {type(exc).__name__})"
-        )
+        return f"[Web search failed: {type(exc).__name__}] No live results for {query!r}."
+
+    if not results:
+        return f"[No web results found for {query!r}.]"
+
+    lines = [f"Top {len(results)} live web results for: {query}\n"]
+    for i, r in enumerate(results, 1):
+        title = (r.get("title") or "").strip()
+        body = (r.get("body") or "").strip()
+        url = (r.get("href") or "").strip()
+        lines.append(f"{i}. {title}\n   {body}\n   Source: {url}")
+    return "\n\n".join(lines)

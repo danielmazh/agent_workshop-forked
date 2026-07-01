@@ -18,9 +18,23 @@ for arg in "$@"; do
 done
 
 # ── 1. Create .venv if it doesn't exist ──────────────────────────────────────
+# The pinned deps (fastapi, uvicorn) require Python >= 3.10, so pick the newest
+# available interpreter rather than the system default (which may be 3.9).
 if [ ! -d ".venv" ]; then
-  echo "Creating virtual environment..."
-  python3 -m venv .venv
+  PYBIN=""
+  for cand in python3.13 python3.12 python3.11 python3.10; do
+    if command -v "$cand" &>/dev/null; then
+      PYBIN="$cand"
+      break
+    fi
+  done
+  if [ -z "$PYBIN" ]; then
+    echo "❌  Need Python 3.10+ (fastapi/uvicorn require it), but none found."
+    echo "    Install one, e.g.:  brew install python@3.12"
+    exit 1
+  fi
+  echo "Creating virtual environment with $PYBIN..."
+  "$PYBIN" -m venv .venv
 fi
 
 # ── 2. Activate ───────────────────────────────────────────────────────────────
@@ -34,9 +48,9 @@ pip install -q -r requirements.txt
 # ── 4. Check for .env ─────────────────────────────────────────────────────────
 if [ ! -f ".env" ]; then
   echo ""
-  echo "⚠️  No .env file found. Create one with:"
-  echo "    echo 'OPENAI_API_KEY=sk-...' > .env"
-  echo "    echo 'OPENAI_MODEL=gpt-4o-mini' >> .env"
+  echo "⚠️  No .env file found. Copy the template and fill in your Azure values:"
+  echo "    cp .env.example .env"
+  echo "    # then edit .env: AZURE_OPENAI_API_KEY / _ENDPOINT / _API_VERSION / _CHAT_DEPLOYMENT"
   echo ""
 fi
 

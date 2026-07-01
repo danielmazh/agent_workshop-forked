@@ -129,15 +129,14 @@ def llm_with_rag(user_message: str, history: list[dict]) -> tuple[str, dict, str
 def llm_with_web_search(user_message: str, history: list[dict]) -> tuple[str, dict, str]:
     """
     Two-step web-search pipeline:
-      1. Call OpenAI's built-in web_search_preview (Responses API) to get
-         a fresh, web-grounded answer for the query.
+      1. Run a live web search (DuckDuckGo) to fetch fresh results for the query.
       2. Feed (search context + original message + optional history) into
          our regular chat completions LLM to produce the final response.
     Returns (final_answer, usage, search_context).
     """
     from web_search import run_web_search
 
-    # Step 1 — live web search via the Responses API
+    # Step 1 — live web search
     search_context = run_web_search(user_message)
 
     # Step 2 — synthesis: inject search results back into our regular LLM

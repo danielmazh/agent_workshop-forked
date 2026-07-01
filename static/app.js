@@ -75,7 +75,7 @@ function updateUI() {
     modeText.innerHTML = '<strong>RAG on:</strong> Relevant employee records are retrieved by keyword and injected as context before your message.';
   } else if (webSearch) {
     banner.className   = 'websearch';
-    modeText.innerHTML = '<strong>Web Search on:</strong> OpenAI <code>web_search_preview</code> fetches live results, then feeds them into our LLM.';
+    modeText.innerHTML = '<strong>Web Search on:</strong> Live <code>DuckDuckGo</code> results are fetched, then fed into our LLM to ground the answer.';
   } else if (tools && mem) {
     banner.className   = 'tools';
     modeText.innerHTML = '<strong>Memory + Tools:</strong> Full history sent; model can also call tools.';
